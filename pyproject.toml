@@ -57,7 +57,7 @@ dependencies = [
 dev = [
     "pytest>=8.0",
     "pytest-asyncio>=0.23",
-    "ruff>=0.4",
+    "ruff==0.15.17",
 ]
 # Optional, used only when RESUME_OUTPUT_FORMAT=pdf and docx2pdf path is chosen.
 pdf = [
