@@ -8,7 +8,7 @@ change, and new features.
 
 ```bash
 git clone <your-fork-url>
-cd linkedin-ai-apply
+cd vagaflow
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev,ui,pdf]"
 playwright install chromium

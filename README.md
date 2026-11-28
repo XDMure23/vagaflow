@@ -55,6 +55,7 @@ Five steps from zero to applying. (Details for each are in the sections below.)
 
 ```bash
 # 1. Install
+git clone https://github.com/XDMure23/vagaflow.git && cd vagaflow
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[pdf,ui]"
 playwright install chromium
@@ -70,7 +71,7 @@ linkedin-apply intake
 # 4. Log into LinkedIn once (handle 2FA in the window, press Enter)
 linkedin-apply login
 
-# 5. Go. Either let it run end-to-end:
+# 5. Run the configured workflow (the public defaults keep submissions off):
 linkedin-apply schedule-run
 #    ...or open the web UI to review & approve before anything is submitted:
 linkedin-apply ui      # http://127.0.0.1:8765
@@ -137,7 +138,7 @@ The `pdf` extra enables PDF output; `ui` enables the local web UI; `dev` adds th
 test/lint tools. Pick the extras you want:
 
 ```bash
-cd linkedin-ai-apply
+cd vagaflow
 python -m venv .venv && source .venv/bin/activate   # macOS/Linux
 pip install -e ".[pdf,ui]"     # add ,dev if you plan to run tests / contribute
 playwright install chromium
@@ -160,7 +161,7 @@ During setup, check **"Add python.exe to PATH"**.
 Open **PowerShell** or **Command Prompt** in the project folder:
 
 ```powershell
-cd linkedin-ai-apply
+cd vagaflow
 python -m venv .venv
 .\.venv\Scripts\activate
 pip install -e ".[pdf,ui]"
@@ -524,11 +525,11 @@ so each run can finish before the next one starts.
 
 ### Linux / manual cron
 
-Auto-install is macOS-only. On other platforms, `linkedin-apply schedule show` prints
+On Linux, automatic scheduler installation is unavailable. `linkedin-apply schedule show` prints
 a ready-made cron line, e.g.:
 
 ```cron
-0 9 * * 1-5  cd /path/to/linkedin-ai-apply && /path/to/.venv/bin/linkedin-apply schedule-run >> data/daily.log 2>&1
+0 9 * * 1-5  cd /path/to/vagaflow && /path/to/.venv/bin/linkedin-apply schedule-run >> data/daily.log 2>&1
 ```
 
 (Persistent login + a non-headless run works best; for headless, make sure the saved
@@ -537,9 +538,10 @@ with "Not logged in".)
 
 ## Distribute it to other people
 
-Everything personal lives in two files: `profile/intake.yaml` and `profile/master_resume.docx`
-(plus their own `.env` with their LLM key). Hand someone the repo, have them run
-`linkedin-apply intake`, drop in their resume, `linkedin-apply login`, then
+Personal information can also appear in `data/`, `output/`, browser profiles,
+logs and resume versions, in addition to `profile/` and `.env`. Share only this
+public repository. Have each person run `linkedin-apply intake`, add their own resume,
+run `linkedin-apply login`, then
 `linkedin-apply schedule-run`.
 
 ## Project layout
