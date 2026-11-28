@@ -1,0 +1,59 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+
+# Secrets & per-user data
+profile/intake.yaml
+profile/consent.yaml
+profile/learned_answers.yaml
+profile/master_resume.docx
+profile/master_resume.pdf
+profile/master_resume.tex
+profile/ats/
+profile/archive/
+profile/CURRENT_RESUMES.md
+profile/DOSSIE*
+profile/*_PARA_IA*.txt
+profile/*.pdf
+profile/*.docx
+profile/*.tex
+!profile/intake.example.yaml
+
+# Runtime data / generated artifacts
+data/
+output/
+browser_profile/
+browser_profile_chrome/
+research/
+tmp/
+tools/tectonic/
+scripts/record_*.py
+scripts/reconcile_pending_*.py
+docs/REVISAO_PROJETO_*.md
+*.sqlite3
+*.db
+
+# Tooling
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.DS_Store
+
+# Public release: keep every candidate profile private by default.
+profile/*
+!profile/intake.example.yaml
+*.cbackup
+*.jsonl
+*.log
+*.xlsx
+*.pdf
+*.docx
