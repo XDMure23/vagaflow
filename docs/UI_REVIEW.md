@@ -1,7 +1,7 @@
 # Web UI review log
 
-**Scope:** `agent/web/static/` (index.html, app.js, styles.css) + `agent/web/server.py`  
-**Reviewed:** 2026-06-21  
+**Scope:** `agent/web/static/` (index.html, app.js, styles.css) + `agent/web/server.py`
+**Reviewed:** 2026-06-21
 **Method:** Code audit, API behavior, live browser pass (port 8765 stale server noted; 8766 with current code OK)
 
 ---

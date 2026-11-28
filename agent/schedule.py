@@ -798,4 +798,3 @@ def _launchd_unload(agent_path: Path, runner: Callable[..., subprocess.Completed
         proc = runner(cmd, capture_output=True, text=True, check=False)
         if proc.returncode == 0:
             return
-
