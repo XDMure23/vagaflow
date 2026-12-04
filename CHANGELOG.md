@@ -6,7 +6,21 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-04
+
 ### Added
+- **Candidate-focused dashboard** with a next-action queue, separate vacancy,
+  message and resume views, a more approachable responsive design, and optional
+  advanced controls.
+- **Vacancy-specific LaTeX resume repository** with immutable published PDFs,
+  factual evidence review, and clear separation of prepared, submitted and
+  receipt-confirmed applications.
+- **Broader job discovery** through public ATS boards, structured job metadata,
+  search providers and a community-maintained employer catalog.
+- **Mail follow-up and interview preparation** linked to the application history,
+  plus local prompt export, optional Ollama support and a read-only MCP server.
+- **Public release privacy check** to keep candidate data and local browser
+  sessions out of the community repository.
 - **Review-before-apply flow**: generate tailored documents for all matched jobs,
   review/edit the editable `.docx`, approve, then submit only approved jobs
   (`generate`, `resumes`, `approve`, `profile`, `apply --only-approved`).
