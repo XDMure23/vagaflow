@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>VagaFlow — suas candidaturas</title>
-  <link rel="stylesheet" href="/static/styles.css?v=16" />
+  <link rel="stylesheet" href="/static/styles.css?v=18" />
 </head>
 <body>
   <header class="site-header" id="site-header">
@@ -13,12 +13,18 @@
         <span class="app-mark" aria-hidden="true"></span>
         <span class="app-name">VagaFlow</span>
       </div>
-      <div class="header-utilities">
+      <nav class="primary-nav" aria-label="Navegação principal">
+        <button id="btn-home" type="button" aria-current="page">Início</button>
+        <button id="btn-jobs" type="button">Vagas</button>
+        <button id="btn-mail" type="button" aria-expanded="false">Mensagens</button>
+        <button id="btn-profile" type="button">Meu currículo</button>
+        <button id="btn-advanced" type="button" aria-expanded="false">Ferramentas</button>
+      </nav>
+      <div class="header-utilities operator-only">
         <div id="config-badges" class="config-badges" aria-label="Run settings"></div>
         <span id="schedule-chip" class="schedule-chip" hidden></span>
-        <button id="btn-runs" type="button" class="btn btn-sm btn-ghost">Recent runs</button>
-        <button id="btn-mail" type="button" class="btn btn-sm btn-ghost" aria-expanded="false">Outlook e auditoria</button>
-        <button id="btn-schedule" type="button" class="btn btn-sm btn-ghost">Schedule</button>
+        <button id="btn-runs" type="button" class="btn btn-sm btn-ghost">Execuções</button>
+        <button id="btn-schedule" type="button" class="btn btn-sm btn-ghost">Agendamentos</button>
         <div class="stop-slot">
           <button id="btn-stop" class="btn btn-sm btn-stop" type="button" hidden>Stop</button>
         </div>
@@ -66,7 +72,7 @@
     </div>
   </header>
 
-  <div class="app-scroll">
+  <div class="app-scroll" id="app-scroll">
   <section id="intake-panel" class="pipeline-panel" hidden>
     <p class="intake-panel-lead">Application profile (intake) — answers used on job application forms.</p>
     <section class="resume-bar" aria-label="Master resume">
@@ -94,56 +100,63 @@
   </div>
 
   <main class="main-content">
-    <section class="decision-workspace" aria-labelledby="decision-title">
+    <section class="decision-workspace" id="home-panel" aria-labelledby="decision-title">
       <div class="decision-heading">
-        <div><h1 id="decision-title">O que precisa da sua atenção?</h1>
-          <p>Revise fatos, candidaturas bloqueadas e retornos vinculados às vagas.</p></div>
-        <div class="decision-heading-actions">
-          <button id="btn-import-facts" class="btn btn-sm" type="button">Carregar fatos dos currículos</button>
-          <button id="btn-advanced" class="btn btn-sm" type="button" aria-expanded="false">Visão avançada</button>
-        </div>
+        <div><span class="eyebrow">Bem-vindo ao VagaFlow</span><h1 id="decision-title">Tudo sobre suas oportunidades, em um lugar.</h1>
+          <p id="decision-intro">Veja o que precisa da sua atenção e acompanhe cada candidatura com clareza.</p></div>
       </div>
+      <div id="decision-overview" class="decision-overview" aria-label="Resumo de ações"></div>
+      <div class="section-line"><h2>Por onde começar</h2><span id="decision-count"></span></div>
       <div id="decision-filters" class="decision-filters" role="group" aria-label="Filtrar decisões">
-        <button type="button" data-kind="all" aria-pressed="true">Todas</button>
-        <button type="button" data-kind="fact" aria-pressed="false">Fatos</button>
+        <button type="button" data-kind="priority" aria-pressed="true">Para fazer agora</button>
+        <button type="button" data-kind="email" aria-pressed="false">Mensagens</button>
         <button type="button" data-kind="application" aria-pressed="false">Candidaturas</button>
-        <button type="button" data-kind="email" aria-pressed="false">E-mails</button>
+        <button type="button" data-kind="fact" aria-pressed="false">Meu currículo</button>
       </div>
       <div id="decision-list" class="decision-list" aria-live="polite">Carregando ações…</div>
-      <div class="decision-bulk">
+      <button id="btn-more-decisions" class="btn btn-sm more-button" type="button" hidden>Mostrar mais ações</button>
+      <div class="decision-bulk" id="fact-tools" hidden>
+        <button id="btn-import-facts" class="btn btn-sm" type="button">Importar fatos dos currículos</button>
         <button id="btn-approve-facts" type="button" class="btn btn-sm" disabled>Aprovar fatos selecionados</button>
         <button id="btn-reject-facts" type="button" class="btn btn-sm" disabled>Rejeitar fatos selecionados</button>
       </div>
     </section>
-    <section class="decision-jobs" aria-labelledby="jobs-title">
+    <section class="decision-jobs" id="jobs-panel" hidden aria-labelledby="jobs-title">
       <div class="decision-heading"><div><h2 id="jobs-title">Vagas acompanhadas</h2>
-        <p>Estado da candidatura e etapa seletiva são mostrados separadamente.</p></div>
-        <input id="decision-search" type="search" placeholder="Filtrar empresa ou cargo" aria-label="Filtrar vagas" />
+        <p>Veja o que foi enviado, o que precisa de atenção e o andamento informado pelas empresas.</p></div>
+      </div>
+      <div class="job-controls">
+        <input id="decision-search" type="search" placeholder="Buscar cargo ou empresa" aria-label="Buscar cargo ou empresa" />
+        <select id="decision-status" aria-label="Filtrar vagas por situação">
+          <option value="active">Em acompanhamento</option>
+          <option value="ready">Para preparar</option>
+          <option value="all">Todas as vagas</option>
+        </select>
+        <span id="decision-jobs-count" class="result-count"></span>
       </div>
       <div id="decision-jobs-list" class="decision-jobs-list">Carregando vagas…</div>
+      <button id="btn-more-jobs" class="btn btn-sm more-button" type="button" hidden>Mostrar mais vagas</button>
     </section>
     <section id="decision-detail" class="decision-detail" hidden aria-labelledby="detail-title">
       <div class="decision-heading"><h2 id="detail-title">Detalhes da vaga</h2>
         <button id="btn-detail-close" class="btn btn-sm" type="button">Fechar</button></div>
       <div id="decision-detail-content"></div>
     </section>
-    <section class="stats-bar" id="stats" aria-label="Job statistics">
+    <section class="stats-bar operator-only" id="stats" aria-label="Estatísticas técnicas">
       <span class="stats-label">Filter</span>
       <div id="stats-pills" class="stats-pills"></div>
     </section>
 
-    <section id="mail-panel" class="mail-panel" hidden aria-label="Auditoria de candidaturas por e-mail">
+    <section id="mail-panel" class="mail-panel" hidden aria-label="Mensagens das empresas">
       <div class="mail-panel-head">
         <div>
-          <h2>Outlook + candidaturas</h2>
-          <p>Retrato importado do Outlook. Comprovantes individuais são vinculados às vagas; lembretes e testes não aumentam o total de envios.</p>
+          <span class="eyebrow">Suas mensagens</span><h2>O que as empresas responderam</h2>
+          <p>Veja convites, testes e próximas etapas. Marque quando concluir ou adie para revisar depois.</p>
         </div>
-        <button id="btn-mail-close" class="btn btn-sm" type="button">Fechar</button>
+        <button id="btn-mail-close" class="btn btn-sm" type="button">Voltar ao início</button>
       </div>
-      <div id="mail-summary" class="mail-summary"></div>
-      <div class="mail-columns">
-        <div>
-          <h3>Etapas por e-mail <span id="mail-pending-count"></span></h3>
+      <div class="mail-primary">
+          <h3>Precisam da sua atenção <span id="mail-pending-count"></span></h3>
           <label class="mail-help" for="mail-action-filter">Mostrar</label>
           <select id="mail-action-filter" aria-label="Filtrar etapas por e-mail">
             <option value="open">Por conferir</option>
@@ -151,15 +164,16 @@
             <option value="done">Concluídas ou resolvidas</option>
             <option value="expired">Prazo encerrado</option>
           </select>
-          <div id="mail-pending" class="mail-list"></div>
-        </div>
-        <div>
-          <h3>Auditoria do histórico <span id="mail-legacy-count"></span></h3>
-          <p class="mail-help">Os registros sem comprovante continuam fora do total verificado.</p>
-          <input id="mail-legacy-search" type="search" placeholder="Filtrar empresa ou cargo" aria-label="Filtrar histórico" />
-          <div id="mail-legacy" class="mail-list mail-legacy"></div>
-        </div>
+          <div id="mail-pending" class="mail-list">Carregando mensagens…</div>
       </div>
+      <details class="mail-history">
+        <summary>Ver histórico completo e números detalhados</summary>
+        <div id="mail-summary" class="mail-summary"></div>
+        <h3>Histórico de candidaturas <span id="mail-legacy-count"></span></h3>
+        <p class="mail-help">Somente os registros com comprovante individual entram no total verificado.</p>
+        <input id="mail-legacy-search" type="search" placeholder="Buscar empresa ou cargo" aria-label="Buscar no histórico" />
+        <div id="mail-legacy" class="mail-list mail-legacy"></div>
+      </details>
     </section>
 
     <div class="table-card" id="advanced-table" hidden>
@@ -191,7 +205,7 @@
     </div>
   </main>
 
-  <footer class="site-footer">
+  <footer class="site-footer operator-only">
     <button id="btn-reset" class="btn btn-sm btn-danger-ghost" type="button" title="Delete all jobs, run history and imported e-mail evidence from the database">Reset all data&hellip;</button>
   </footer>
   </div>
@@ -247,7 +261,7 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=16"></script>
-  <script type="module" src="/static/decision_ui.js?v=1"></script>
+  <script src="/static/app.js?v=17"></script>
+  <script type="module" src="/static/decision_ui.js?v=3"></script>
 </body>
 </html>

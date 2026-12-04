@@ -1612,8 +1612,15 @@ function wire() {
 }
 
 wire();
-$("btn-mail")?.addEventListener("click", () => toggleMailPanel($("mail-panel").hidden));
-$("btn-mail-close")?.addEventListener("click", () => toggleMailPanel(false));
+$("btn-mail")?.addEventListener("click", () => {
+  const opening = $("mail-panel").hidden;
+  toggleMailPanel(opening);
+  document.dispatchEvent(new CustomEvent("vf:mail-view", { detail: { open: opening } }));
+});
+$("btn-mail-close")?.addEventListener("click", () => {
+  toggleMailPanel(false);
+  document.dispatchEvent(new CustomEvent("vf:mail-view", { detail: { open: false } }));
+});
 $("mail-legacy-search")?.addEventListener("input", renderMailLegacy);
 $("mail-action-filter")?.addEventListener("change", renderMailPanel);
 $("mail-pending")?.addEventListener("click", (event) => {

@@ -23,6 +23,51 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _source_spans(source: Path) -> list[tuple[int, int, str]]:
+    """Join wrapped PDF lines so a review item is a complete statement."""
+    lines = extract_text(source).splitlines()
+    if source.suffix.lower() != ".pdf":
+        return [(number, number, " ".join(line.split()))
+                for number, line in enumerate(lines, 1)]
+
+    spans: list[tuple[int, int, str]] = []
+    start = end = 0
+    parts: list[str] = []
+
+    def flush() -> None:
+        if parts:
+            quote = " ".join(parts)
+            # Short headings and job titles are context, not standalone claims.
+            if quote.startswith(("•", "- ")) or (len(quote.split()) >= 12
+                                                   and any(mark in quote for mark in ".;;:")):
+                spans.append((start, end, quote))
+
+    section_names = {"resumo profissional", "perfil profissional", "resultados selecionados",
+                     "experiência profissional", "experiencias profissionais",
+                     "formação acadêmica", "formação", "competências", "tecnologias",
+                     "certificações", "educação"}
+    role_date = re.compile(r"\b(?:jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)/\d{4}\b",
+                           re.IGNORECASE)
+    for number, raw in enumerate(lines, 1):
+        line = " ".join(raw.split())
+        context = (line.casefold() in section_names or bool(role_date.search(line))
+                   or "@" in line or line.casefold().startswith("linkedin:"))
+        if not line or context:
+            flush()
+            parts = []
+            continue
+        if line.startswith(("•", "- ")):
+            flush()
+            start, parts = number, [line]
+        elif not parts:
+            start, parts = number, [line]
+        else:
+            parts.append(line)
+        end = number
+    flush()
+    return spans
+
+
 class FactCatalog:
     def __init__(self, path: Path):
         self.path = Path(path)
@@ -46,14 +91,13 @@ class FactCatalog:
             Path(name).unlink(missing_ok=True)
 
     def import_resume(self, source: Path) -> int:
-        """Propose lines; never approve parser output without candidate review."""
+        """Propose complete source spans; never approve parser output automatically."""
         source = Path(source)
         digest = _sha(source.read_bytes())
         facts = self.list()
         known = {fact["id"] for fact in facts}
         added = 0
-        for line_no, line in enumerate(extract_text(source).splitlines(), 1):
-            quote = " ".join(line.split())
+        for line_no, end_line, quote in _source_spans(source):
             if not 35 <= len(quote) <= 900 or re.search(r"\b[\w.+-]+@[\w.-]+\b", quote):
                 continue
             identity = _sha(f"{digest}:{line_no}:{quote}".encode("utf-8"))[:16]
@@ -61,7 +105,8 @@ class FactCatalog:
                 continue
             facts.append({"id": identity, "claim": quote, "source_quote": quote,
                           "source_file": source.name, "source_sha256": digest,
-                          "source_line": line_no, "status": "pending",
+                          "source_line": line_no, "source_end_line": end_line,
+                          "status": "pending",
                           "role": "", "action": "", "tool": "", "metric": "",
                           "created_at": _now(), "reviewed_at": ""})
             added += 1

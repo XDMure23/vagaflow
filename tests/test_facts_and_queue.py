@@ -21,6 +21,27 @@ def test_fact_import_requires_review_and_is_idempotent(tmp_path):
     assert fact["id"] in catalog.approved()
 
 
+def test_pdf_import_joins_wrapped_bullets_without_job_headings(tmp_path, monkeypatch):
+    source = tmp_path / "resume.pdf"
+    source.write_bytes(b"example pdf")
+    text = ("Candidate Name\nManager of IT\nContact@example.com\nResumo profissional\n"
+            "Gestor de TI com liderança de equipes e gestão de infraestrutura corporativa,\n"
+            "incluindo suporte e melhoria contínua dos serviços.\nResultados selecionados\n"
+            "• Liderei a migração da infraestrutura de uma unidade corporativa,\n"
+            "com redes, segurança e continuidade dos serviços.\n"
+            "Experiência profissional\nEmpresa — Gestor de TI jan/2023 — atual\n"
+            "• Estruturei o atendimento e acompanhei indicadores de serviço,\n"
+            "reduzindo retrabalho e esclarecendo responsabilidades.\n")
+    monkeypatch.setattr("agent.resume.facts.extract_text", lambda _: text)
+    catalog = FactCatalog(tmp_path / "facts.json")
+    assert catalog.import_resume(source) == 3
+    facts = catalog.list()
+    assert all(fact["status"] == "pending" for fact in facts)
+    assert [fact["source_line"] for fact in facts] == [5, 8, 12]
+    assert facts[1]["source_end_line"] == 9
+    assert "com redes, segurança" in facts[1]["claim"]
+
+
 def test_claim_review_requires_exact_draft_and_approved_evidence(tmp_path):
     source = tmp_path / "base.txt"
     source.write_text("Liderei cinco projetos de infraestrutura com equipe de quatro pessoas.\n",
