@@ -48,10 +48,11 @@ function showView(view) {
   const profile = view === "profile";
   $("decision-overview").hidden = profile;
   $("decision-filters").hidden = profile;
+  $("home-panel").classList.toggle("profile-view", profile);
   $("decision-title").textContent = profile
-    ? "Seu currículo, com informações confiáveis" : "Tudo sobre suas oportunidades, em um lugar.";
+    ? "Seu currículo, com informações confiáveis" : "Sua carreira em movimento.";
   $("home-panel").querySelector(".section-line h2").textContent = profile
-    ? "Experiências para revisar" : "Por onde começar";
+    ? "Experiências para revisar" : "Seu próximo passo";
   if (profile) $("decision-intro").textContent =
     "Confira cada afirmação antes de usá-la em um currículo adaptado.";
   else renderOverview();
@@ -67,26 +68,27 @@ function renderOverview() {
   const counts = { email: 0, application: 0, fact: 0 };
   state.queue.forEach((item) => { if (item.kind in counts) counts[item.kind] += 1; });
   const cards = [
-    ["email", "Mensagens", "Novas etapas e convites das empresas"],
-    ["application", "Candidaturas", "Etapas que precisam ser concluídas"],
-    ["fact", "Meu currículo", "Confira suas experiências antes de reutilizar"],
+    ["email", "Mensagens", "Convites e próximas etapas", "✉"],
+    ["application", "Candidaturas", "O que falta concluir", "↗"],
+    ["fact", "Meu currículo", "Experiências para conferir", "✦"],
   ];
-  $("decision-overview").innerHTML = cards.map(([kind, label, description]) =>
+  $("decision-overview").innerHTML = cards.map(([kind, label, description, icon]) =>
     `<button type="button" class="overview-card" data-kind="${kind}">
-      <span class="overview-top"><span class="overview-number">${counts[kind]}</span>
+      <span class="overview-top"><span class="overview-icon" aria-hidden="true">${icon}</span>
         <span aria-hidden="true" class="overview-arrow">↗</span></span>
+      <span class="overview-number">${counts[kind]}</span>
       <strong>${label}</strong><small>${description}</small></button>`).join("");
   if ($("btn-profile").getAttribute("aria-current") !== "page") {
     $("decision-intro").textContent = counts.email + counts.application
-      ? "Comece pelas respostas das empresas e pelas candidaturas que precisam de atenção."
-      : "Nenhuma candidatura ou resposta por e-mail exige uma ação agora.";
+      ? "Veja o que merece sua atenção e escolha seu próximo passo."
+      : "Tudo em dia! Explore suas vagas e acompanhe as novidades.";
   }
 }
 
 function renderQueue() {
   const items = filteredQueue();
   const shown = items.slice(0, state.queueShown);
-  $("decision-count").textContent = `${items.length} ${items.length === 1 ? "ação" : "ações"} neste filtro`;
+  $("decision-count").textContent = `${items.length} ${items.length === 1 ? "item" : "itens"}`;
   $("decision-list").innerHTML = shown.map((item) => {
     const label = { email: "Resposta por e-mail", application: "Candidatura",
       fact: "Fato do currículo" }[item.kind];
@@ -101,7 +103,7 @@ function renderQueue() {
          <button type="button" data-fact="${esc(item.fact_id)}" data-decision="rejected">Rejeitar</button>`
       : `${item.job_id ? `<button type="button" data-open-job="${esc(item.job_id)}">Ver candidatura</button>` : ""}
          ${safeLink(item.url) ? `<a href="${esc(item.url)}" target="_blank" rel="noopener noreferrer">Abrir mensagem ou vaga</a>` : ""}`;
-    return `<article class="decision-card"><span class="decision-kind">${label}</span>
+    return `<article class="decision-card" data-kind="${esc(item.kind)}"><span class="decision-kind">${label}</span>
       <strong>${esc(item.title)}</strong>${source}
       ${item.kind === "fact" ? `<p>Trecho original: ${esc(item.detail || "").slice(0, 450)}</p>` :
         item.detail ? `<p>${esc(cleanPreview(item.detail)).slice(0, 210)}</p>` : ""}
@@ -224,6 +226,10 @@ $("decision-filters").addEventListener("click", (event) => {
 $("decision-overview").addEventListener("click", (event) => {
   const button = event.target.closest("button[data-kind]");
   if (!button) return;
+  if (button.dataset.kind === "email") {
+    $("btn-mail").click();
+    return;
+  }
   state.kind = button.dataset.kind;
   state.queueShown = QUEUE_PAGE;
   renderQueue();
@@ -298,6 +304,7 @@ $("btn-home").addEventListener("click", () => {
 $("btn-jobs").addEventListener("click", () => {
   showView("jobs");
 });
+$("hero-explore").addEventListener("click", () => $("btn-jobs").click());
 document.addEventListener("vf:mail-view", (event) => {
   showView(event.detail.open ? "mail" : "home");
 });

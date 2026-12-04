@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>VagaFlow — suas candidaturas</title>
-  <link rel="stylesheet" href="/static/styles.css?v=18" />
+  <link rel="stylesheet" href="/static/styles.css?v=21" />
 </head>
 <body>
   <header class="site-header" id="site-header">
@@ -101,12 +101,21 @@
 
   <main class="main-content">
     <section class="decision-workspace" id="home-panel" aria-labelledby="decision-title">
-      <div class="decision-heading">
-        <div><span class="eyebrow">Bem-vindo ao VagaFlow</span><h1 id="decision-title">Tudo sobre suas oportunidades, em um lugar.</h1>
-          <p id="decision-intro">Veja o que precisa da sua atenção e acompanhe cada candidatura com clareza.</p></div>
+      <div class="decision-heading home-hero">
+        <div class="hero-copy"><span class="eyebrow">Seu espaço de carreira</span><h1 id="decision-title">Sua carreira em movimento.</h1>
+          <p id="decision-intro">Veja o que merece sua atenção e escolha seu próximo passo.</p>
+          <button id="hero-explore" class="hero-action" type="button">Ver minhas vagas <span aria-hidden="true">↗</span></button>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <span class="hero-orbit"></span>
+          <span class="hero-tile hero-tile-one"><span class="hero-tile-icon">✦</span> Descobrir</span>
+          <span class="hero-tile hero-tile-two"><span class="hero-tile-icon">↗</span> Avançar</span>
+          <span class="hero-tile hero-tile-three"><span class="hero-tile-icon">✓</span> Acompanhar</span>
+        </div>
       </div>
       <div id="decision-overview" class="decision-overview" aria-label="Resumo de ações"></div>
-      <div class="section-line"><h2>Por onde começar</h2><span id="decision-count"></span></div>
+      <p class="overview-hint" aria-hidden="true">Deslize para explorar <span>→</span></p>
+      <div class="section-line"><h2>Seu próximo passo</h2><span id="decision-count"></span></div>
       <div id="decision-filters" class="decision-filters" role="group" aria-label="Filtrar decisões">
         <button type="button" data-kind="priority" aria-pressed="true">Para fazer agora</button>
         <button type="button" data-kind="email" aria-pressed="false">Mensagens</button>
@@ -262,6 +271,6 @@
   </div>
 
   <script src="/static/app.js?v=17"></script>
-  <script type="module" src="/static/decision_ui.js?v=3"></script>
+  <script type="module" src="/static/decision_ui.js?v=4"></script>
 </body>
 </html>
