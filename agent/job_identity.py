@@ -32,6 +32,18 @@ def canonical_job_key(url: str) -> str:
             match = re.search(r"/jobs/view/(\d+)$", path)
             if match:
                 return f"linkedin:{match.group(1)}"
+        if host in {"boards.greenhouse.io", "job-boards.greenhouse.io"}:
+            match = re.search(r"^/([^/]+)/jobs/(\d+)$", path)
+            if match:
+                return f"greenhouse:{match.group(1)}:{match.group(2)}"
+        if host in {"jobs.lever.co", "jobs.eu.lever.co"}:
+            match = re.search(r"^/([^/]+)/([a-f0-9-]{16,})(?:/apply)?$", path)
+            if match:
+                return f"lever:{match.group(1)}:{match.group(2)}"
+        if host == "jobs.ashbyhq.com":
+            match = re.search(r"^/([^/]+)/([a-f0-9-]{16,})(?:/apply)?$", path)
+            if match:
+                return f"ashby:{match.group(1)}:{match.group(2)}"
         query = urlencode(sorted((k, v) for k, v in parse_qsl(parts.query)
                                  if k.casefold() not in {"source", "jobboardsource", "origem"}
                                  and not k.casefold().startswith("utm_")))

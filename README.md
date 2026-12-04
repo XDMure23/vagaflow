@@ -22,7 +22,8 @@ target portals.
 ### What it does
 
 - 🔎 **Finds the right jobs** — searches your titles/locations and scans `#hiring`
-  posts, then scores each role against your resume with an LLM (skips the junk).
+  posts, and can read configured public Greenhouse, Lever and Ashby boards;
+  then scores each role against your resume with an LLM (skips the junk).
 - ✍️ **Versions resumes per vacancy** — prepares LaTeX drafts, validates published
   PDFs, and links an immutable version to each job.
 - 🚀 **Supports application submission** — Easy Apply and external portal flows
@@ -105,6 +106,9 @@ anteriores parecidas, compila e valida o PDF, registra uma cópia imutável em u
 Git local separado e associa o PDF à vaga. Na candidatura, essa versão tem
 prioridade sobre o currículo padrão do cargo. Veja o passo a passo em
 [docs/CURRICULOS_POR_VAGA.md](docs/CURRICULOS_POR_VAGA.md).
+
+Para ampliar a descoberta além do LinkedIn, configure listas públicas de ATS
+ou gere pesquisas booleanas; veja [docs/BUSCA_MULTIFONTE.md](docs/BUSCA_MULTIFONTE.md).
 
 Configure cargos, locais e requisitos em `config.yaml` para a sua busca. Use
 `linkedin-apply funnel` para resumir o banco e `linkedin-apply stage` para

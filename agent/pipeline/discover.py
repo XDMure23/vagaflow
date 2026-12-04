@@ -1,4 +1,4 @@
-"""FIND phase: search LinkedIn + hiring posts, fetch descriptions, persist."""
+"""FIND phase: public ATS boards, LinkedIn and hiring posts."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from agent.browser import hiring_posts, search
 from agent.browser.session import LoggedOutError
 from agent.config import Settings
 from agent.db import Database
+from agent.discovery.ats_feeds import fetch_board, infer_boards
 
 console = Console()
 
@@ -36,8 +37,42 @@ def discover(
 
     stopped = False
     new_count = seen_count = 0
+    ats_checked = ats_failed = 0
+    ats_results: dict[str, int] = {}
+    ats_errors: dict[str, str] = {}
     try:
-        for title in sc.titles:
+        board_sources = {provider: boards.copy() for provider, boards in sc.ats_boards.items()}
+        if sc.auto_discover_ats_boards:
+            for provider, boards in infer_boards(db.all_jobs()).items():
+                for board, company in boards.items():
+                    board_sources.setdefault(provider, {}).setdefault(board, company)
+        for provider, names in sc.ats_excluded_boards.items():
+            for board in names:
+                board_sources.get(provider, {}).pop(board, None)
+        for provider, boards in board_sources.items():
+            for board, company in boards.items():
+                if _stop():
+                    stopped = True
+                    break
+                msg = f"Searching {provider} board: {company}"
+                console.log(msg)
+                if progress:
+                    progress(msg)
+                source_name = f"{provider}/{board}"
+                ats_checked += 1
+                try:
+                    board_jobs = fetch_board(provider, board, company, sc)
+                    ats_results[source_name] = len(board_jobs)
+                    for job in board_jobs:
+                        collected.setdefault(job["job_id"], job)
+                except (OSError, ValueError, TypeError) as exc:
+                    ats_failed += 1
+                    ats_errors[source_name] = str(exc)
+                    console.log(f"[yellow]{provider}/{board} search failed: {exc}[/]")
+            if stopped:
+                break
+
+        for title in (sc.titles if sc.linkedin_enabled and not stopped else []):
             if _stop():
                 stopped = True
                 break
@@ -106,10 +141,15 @@ def discover(
         # Persist whatever we collected, even on an early stop or logout (partial).
         new_count, seen_count = db.upsert_discovered(collected.values())
         db.log_run("discover", discovered=new_count,
-                   notes=f"{len(collected)} seen, {seen_count} known"
+                   notes=f"{len(collected)} seen, {seen_count} known; "
+                         f"ATS {ats_checked - ats_failed}/{ats_checked} boards succeeded"
                          + (", stopped early" if stopped else ""))
 
     console.log(
         f"Discovered {len(collected)} jobs ({new_count} new, {seen_count} already known)."
         + (" (stopped early)" if stopped else ""))
-    return {"total": len(collected), "new": new_count, "seen": seen_count, "stopped": stopped}
+    return {
+        "total": len(collected), "new": new_count, "seen": seen_count,
+        "stopped": stopped, "ats_checked": ats_checked, "ats_failed": ats_failed,
+        "ats_results": ats_results, "ats_errors": ats_errors,
+    }

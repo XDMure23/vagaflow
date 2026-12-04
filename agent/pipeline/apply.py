@@ -197,20 +197,14 @@ def _process_one(session, settings, db, llm, job, regenerate, stats, *, skip_gen
 
     result = None
 
-    if apply_type == "post":
-        result = _go_external()
-    elif linkedin_job or apply_type in ("easy", "unknown", "external"):
+    if linkedin_job and apply_type != "post":
         result = easy_apply(
             session, settings, job.as_row(), settings.intake, llm, upload,
             should_stop=should_stop)
         if result[0] == "not_easy":
             result = _go_external()
     else:
-        result = easy_apply(
-            session, settings, job.as_row(), settings.intake, llm, upload,
-            should_stop=should_stop)
-        if result[0] == "not_easy":
-            result = _go_external()
+        result = _go_external()
 
     status, notes, needs_input = result[:3]
     receipt = result[3] if len(result) > 3 else ""

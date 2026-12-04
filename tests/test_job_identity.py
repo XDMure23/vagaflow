@@ -15,6 +15,19 @@ def test_gupy_encoded_and_numeric_id_are_same():
     assert canonical_job_key("https://acme.gupy.io/jobs/12346") != "gupy:12345"
 
 
+def test_ats_host_variants_and_apply_links_have_one_identity():
+    assert canonical_job_key("https://boards.greenhouse.io/acme/jobs/42") == (
+        canonical_job_key("https://job-boards.greenhouse.io/acme/jobs/42?gh_src=abc")
+    )
+    identifier = "12345678-1234-1234-1234-123456789abc"
+    assert canonical_job_key(f"https://jobs.lever.co/acme/{identifier}") == (
+        canonical_job_key(f"https://jobs.lever.co/acme/{identifier}/apply")
+    )
+    assert canonical_job_key(f"https://jobs.ashbyhq.com/acme/{identifier}") == (
+        canonical_job_key(f"https://jobs.ashbyhq.com/acme/{identifier}/apply")
+    )
+
+
 def test_tracking_alias_is_skipped_without_merging_distinct_jobs(tmp_path):
     db = Database(tmp_path / "jobs.db")
     base = {"title": "Coordinator", "company": "Acme", "location": "São Paulo",

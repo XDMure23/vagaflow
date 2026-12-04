@@ -124,6 +124,19 @@ def test_external_linkedin_falls_back_when_not_easy(tmp_path, monkeypatch):
     assert (calls["easy"], calls["external"]) == (1, 1)
 
 
+def test_external_ats_goes_directly_to_external_applier(tmp_path, monkeypatch):
+    db = _seed(tmp_path, "external")
+    db.update("1", url="https://job-boards.greenhouse.io/acme/jobs/42")
+    calls = _patch(monkeypatch,
+                   easy_ret=("not_easy", "no easy button", []),
+                   ext_ret=("applied", "ok", [], "Observed portal confirmation"))
+
+    stats = apply_mod.run_apply(session=None, settings=Settings(), db=db, llm=object())
+
+    assert (calls["easy"], calls["external"]) == (0, 1)
+    assert stats["applied"] == 1
+
+
 def test_closed_from_external_route(tmp_path, monkeypatch):
     db = _seed(tmp_path, "external")
     calls = _patch(monkeypatch,

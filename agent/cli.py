@@ -211,11 +211,25 @@ def resume_repo_publish(
     except (ValueError, FileNotFoundError, RuntimeError) as exc:
         console.print(f"[red]{exc}[/]")
         raise typer.Exit(1) from exc
+    upload = repo.verify_binding(repo.db.jobs_by_ids([job_id])[0])
     console.print(f"[green]Published version:[/] {item['version_id']}")
-    console.print(f"[green]Upload PDF:[/] "
-                  f"{repo.root / 'versions' / item['version_id'] / 'resume.pdf'}")
+    console.print(f"[green]Upload PDF:[/] {upload}")
     console.print(f"[dim]QA: {item['quality']['pages']} pages, "
                   f"{item['quality']['words']} extracted words[/]")
+
+
+@resume_repo_app.command("upload-path")
+def resume_repo_upload_path(job_id: str = typer.Argument(...)):
+    """Get the descriptive, byte-identical PDF for an already published job."""
+    settings = load_settings()
+    repo = _resume_repo(settings, _db(settings))
+    try:
+        job = repo.db.jobs_by_ids([job_id])[0]
+        upload = repo.verify_binding(job)
+    except (IndexError, ValueError, FileNotFoundError) as exc:
+        console.print(f"[red]{exc}[/]")
+        raise typer.Exit(1) from exc
+    console.print(upload)
 
 
 @resume_repo_app.command("list")
@@ -429,6 +443,63 @@ def find(
         raise typer.Exit(1)
     finally:
         lock.__exit__(None, None, None)
+
+
+@app.command("ats-find")
+def ats_find(score: bool = typer.Option(False, "--score", help="Score discovered jobs with the LLM.")):
+    """Refresh public ATS boards without LinkedIn login or applying."""
+    from agent import sheet
+    from agent.pipeline import discover, match
+
+    settings = load_settings()
+    if not settings.search.ats_boards and not settings.search.auto_discover_ats_boards:
+        console.print("[yellow]No ATS boards configured or learned from history.[/]")
+        raise typer.Exit(1)
+    settings.ensure_dirs()
+    db = _db(settings)
+    ats_only = settings.override(search=settings.search.model_copy(
+        update={"linkedin_enabled": False}))
+    lock = _acquire_lock(settings)
+    try:
+        result = discover.discover(None, ats_only, db)
+        checked, failed = result["ats_checked"], result["ats_failed"]
+        console.print(f"[green]ATS boards:[/] {checked - failed}/{checked} succeeded")
+        for source, count in result["ats_results"].items():
+            console.print(f"  {source}: {count} matching jobs")
+        for source, error in result["ats_errors"].items():
+            console.print(f"[yellow]  {source}: failed ({error})[/]")
+        if checked == 0 or failed == checked:
+            console.print("[red]No ATS board could be checked successfully.[/]")
+            raise typer.Exit(1)
+        if score:
+            ats_ids = [job.job_id for job in db.needs_scoring()
+                       if job.source.startswith("ats_")]
+            if ats_ids:
+                scored = match.score_jobs(ats_only, db, _llm(ats_only), job_ids=ats_ids)
+                if scored.get("error"):
+                    console.print(f"[red]Scoring failed: {scored['error']}[/]")
+                    raise typer.Exit(1)
+                console.print(f"[green]Scored:[/] {scored['scored']} ATS jobs")
+            else:
+                console.print("[dim]No ATS jobs pending scoring.[/]")
+        path = sheet.export(db, settings.sheet_file)
+        console.print(f"[green]ATS discovery:[/] {result['new']} new, {result['seen']} known")
+        console.print(f"[green]Sheet updated:[/] {path}")
+    except RUN_ERRORS as exc:
+        console.print(f"[red]{exc}[/]")
+        raise typer.Exit(1)
+    finally:
+        lock.__exit__(None, None, None)
+
+
+@app.command("search-queries")
+def search_queries(days: int = typer.Option(7, "--days", min=1, max=30)):
+    """Print Google Boolean searches for discovering new company ATS boards."""
+    from agent.discovery.search_queries import boolean_queries
+
+    for item in boolean_queries(load_settings().search, days=days):
+        console.print(f"[bold]{item['group']} / {item['scope']}[/] {item['query']}")
+        console.print(item["url"])
 
 
 @app.command()

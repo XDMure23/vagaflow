@@ -68,6 +68,11 @@ class ScheduleConfig(BaseModel):
 
 class SearchConfig(BaseModel):
     titles: list[str] = Field(default_factory=lambda: ["Software Engineer"])
+    linkedin_enabled: bool = True
+    # Public board identifiers mapped to display names. Empty by default.
+    ats_boards: dict[str, dict[str, str]] = Field(default_factory=dict)
+    auto_discover_ats_boards: bool = False
+    ats_excluded_boards: dict[str, list[str]] = Field(default_factory=dict)
     keywords: str = ""
     locations: list[str] = Field(default_factory=lambda: ["United States"])
     remote: bool = True
