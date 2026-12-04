@@ -66,6 +66,7 @@ pdf = [
 # Optional local web UI (vagaflow ui or linkedin-apply ui).
 ui = [
     "fastapi>=0.110,<0.144",
+    "opentelemetry-api>=1.45,<1.46",
     "uvicorn[standard]>=0.29",
     "python-multipart>=0.0.9",
 ]
