@@ -511,7 +511,7 @@ def create_app() -> FastAPI:
         settings = _settings()
         db = _db(settings)
         facts = FactCatalog(settings.db_file.parent / "facts.json").list()
-        return build_queue(db.all_jobs(), facts, overview(db)["pending"])
+        return build_queue(db.all_jobs(), facts, overview(db)["pending"], limit=500)
 
     @app.get("/api/jobs/{job_id}/interview-kit")
     def interview_kit(job_id: str) -> dict:
