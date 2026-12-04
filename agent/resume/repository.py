@@ -18,6 +18,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from pypdf import PdfReader
+from pypdf.errors import PdfReadError
 
 from agent.db import Database
 from agent.models import Status
@@ -42,6 +43,19 @@ def _tokens(value: str) -> set[str]:
     plain = unicodedata.normalize("NFKD", value.casefold())
     plain = "".join(c for c in plain if not unicodedata.combining(c))
     return {w for w in re.findall(r"[a-z0-9]{3,}", plain) if w not in STOPWORDS}
+
+
+def _filename_part(value: str, max_length: int) -> str:
+    plain = unicodedata.normalize("NFKD", value)
+    plain = "".join(char for char in plain if not unicodedata.combining(char))
+    words = re.findall(r"[A-Za-z0-9]+", plain)
+    result = ""
+    for word in words:
+        candidate = f"{result}_{word}" if result else word
+        if len(candidate) > max_length:
+            break
+        result = candidate
+    return result or "Curriculo"
 
 
 class ResumeRepository:
@@ -276,7 +290,7 @@ class ResumeRepository:
         return manifest
 
     def verify_binding(self, job) -> Path:
-        """Fail closed if the upload differs from the version recorded for the job."""
+        """Verify the immutable PDF, then return an identical, clearly named upload copy."""
         manifest = self.version(job.resume_version_id)
         expected = self.root / "versions" / job.resume_version_id / "resume.pdf"
         if manifest["job_id"] != job.job_id or Path(job.resume_path).resolve() != expected.resolve():
@@ -286,4 +300,21 @@ class ResumeRepository:
                 or _sha(expected.read_bytes()) != manifest["pdf_sha256"]
                 or _sha(tex.read_bytes()) != manifest["tex_sha256"]):
             raise ValueError("Published resume is missing or has changed")
-        return expected
+        try:
+            first_line = (PdfReader(expected).pages[0].extract_text() or "").splitlines()[0]
+        except (IndexError, ValueError, OSError, PdfReadError):
+            first_line = "Curriculo"
+        name = _filename_part(first_line, 36)
+        company_name = manifest.get("company", job.company)
+        company = _filename_part(company_name, 24)
+        title = manifest.get("title", job.title)
+        if title.casefold().startswith(company_name.casefold()):
+            title = re.sub(r"^\s*(?:[|:\-]|\bI\b)?\s*", "", title[len(company_name):])
+        title = re.sub(r"\([AaOo]\)", "", title)
+        title = _filename_part(title, 64)
+        filename = f"{name}_{company}_{title}_{job.resume_version_id[:8]}.pdf"
+        upload = self.root.parent / "resume_uploads" / job.resume_version_id / filename
+        upload.parent.mkdir(parents=True, exist_ok=True)
+        if not upload.exists() or _sha(upload.read_bytes()) != manifest["pdf_sha256"]:
+            shutil.copy2(expected, upload)
+        return upload

@@ -24,7 +24,7 @@ depende do anúncio e dos filtros usados pela empresa.
    nenhum bloco de texto repetido ou lista de ferramentas sem contexto.
 6. Publicar a versão. O comando compila o LaTeX, confere o PDF, cria uma versão
    imutável no Git local e associa seu identificador à vaga no banco de dados.
-7. Enviar apenas o PDF associado à vaga. Após a confirmação de candidatura,
+7. Enviar apenas a cópia com nome descritivo associada à vaga. Após a confirmação de candidatura,
    registrar o comprovante e o status. O banco preserva a versão do currículo
    efetivamente escolhida para envio.
 
@@ -47,6 +47,7 @@ linkedin-apply resume-repo similar JOB_ID --role coordenador
 linkedin-apply resume-repo prepare JOB_ID --role coordenador
 # Editar o resume.tex criado e conferir o REVIEW.md da vaga.
 linkedin-apply resume-repo publish JOB_ID --note "priorizei infraestrutura e gestão de serviços"
+linkedin-apply resume-repo upload-path JOB_ID  # PDF com nome pronto para anexar
 linkedin-apply resume-repo list
 ```
 
@@ -81,6 +82,10 @@ O arquivo `drafts/` fica fora dos commits até a publicação. Uma versão
 publicada não é sobrescrita: mudanças geram outro identificador e outro
 commit. Antes do envio, o aplicativo confere o hash do PDF e o vínculo com a
 vaga. Se o arquivo faltar ou tiver sido alterado, a candidatura fica pendente.
+O arquivo interno mantém o nome `resume.pdf` para o histórico de versões. Para
+anexar, o aplicativo cria em `data/resume_uploads/` uma cópia com nome do
+candidato, empresa, cargo e identificador da versão. O conteúdo dessa cópia é
+idêntico ao PDF publicado; o nome do anexo deixa de ser `resume.pdf`.
 
 Para consultar o histórico completo:
 

@@ -69,9 +69,19 @@ def serialize_job(job: Job, settings: Settings) -> dict:
     row["id"] = job.id
     row["approved"] = bool(job.approved)
     row["use_master_resume"] = bool(job.use_master_resume)
-    row["resume_exists"] = _under_output(settings, job.resume_path)
+    canonical = (settings.db_file.parent / "resume_repository" / "versions" /
+                 job.resume_version_id / "resume.pdf") if job.resume_version_id else None
+    published = bool(canonical and job.resume_path
+                     and Path(job.resume_path).resolve() == canonical.resolve()
+                     and canonical.is_file())
+    row["resume_exists"] = published or _under_output(settings, job.resume_path)
     row["cover_exists"] = _under_output(settings, job.cover_letter_path)
-    row["resume_filename"] = Path(job.resume_path).name if job.resume_path else ""
+    if published:
+        copies = list((settings.db_file.parent / "resume_uploads" /
+                       job.resume_version_id).glob("*.pdf"))
+        row["resume_filename"] = copies[0].name if copies else f"{job.company} - {job.title}.pdf"
+    else:
+        row["resume_filename"] = Path(job.resume_path).name if job.resume_path else ""
     return row
 
 
@@ -583,6 +593,18 @@ def create_app() -> FastAPI:
         with db.session() as s:
             job = db.get(s, job_id)
             path = (job.resume_path if which == "resume" else job.cover_letter_path) if job else ""
+            if which == "resume" and job and job.resume_version_id:
+                from agent.resume.repository import ResumeRepository
+
+                repo = ResumeRepository(
+                    db, settings.db_file.parent / "resume_repository",
+                    agent_config.PROJECT_ROOT / "profile" / "ats",
+                )
+                try:
+                    upload = repo.verify_binding(job)
+                except (ValueError, FileNotFoundError) as exc:
+                    raise HTTPException(status_code=404, detail=str(exc)) from exc
+                return FileResponse(upload, filename=upload.name)
         if not _under_output(settings, path):
             raise HTTPException(status_code=404, detail="document not available")
         return FileResponse(path, filename=Path(path).name)

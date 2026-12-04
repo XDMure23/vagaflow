@@ -134,8 +134,24 @@ def test_apply_prefers_exact_published_pdf_over_role_and_master(tmp_path, monkey
     result = apply_mod.run_apply(None, settings, db, None, skip_generate=True)
 
     assert result["applied"] == 1
-    assert seen == [pdf]
+    assert len(seen) == 1
+    assert seen[0].name == "Curriculo_Acme_Coordenador_de_TI_aaaaaaaa.pdf"
+    assert seen[0].read_bytes() == pdf.read_bytes()
+    assert seen[0].parent.parent.name == "resume_uploads"
     assert db.jobs_by_ids(["job-1"])[0].resume_version_id == "a" * 16
+
+
+def test_named_upload_copy_is_repaired_without_changing_published_version(tmp_path):
+    db, pdf = _versioned_job(tmp_path)
+    repo = ResumeRepository(db, pdf.parents[2], tmp_path / "bases")
+    job = db.jobs_by_ids(["job-1"])[0]
+
+    named = repo.verify_binding(job)
+    named.write_bytes(b"changed upload copy")
+
+    assert repo.verify_binding(job) == named
+    assert named.read_bytes() == pdf.read_bytes()
+    assert pdf.read_bytes() == b"exact submitted PDF"
 
 
 def test_apply_parks_job_when_published_pdf_changes(tmp_path, monkeypatch):

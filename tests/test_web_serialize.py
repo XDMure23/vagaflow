@@ -1,5 +1,8 @@
 """Pure serialization/safety helpers behind the web UI."""
 
+import hashlib
+import json
+
 import agent.config as config
 from agent.config import load_settings
 from agent.db import Database
@@ -42,6 +45,42 @@ def test_under_output_rejects_paths_outside_output(tmp_path, monkeypatch):
     inside = settings.output_path / "resumes" / "ok.docx"
     inside.write_text("ok")
     assert _under_output(settings, str(inside)) is True
+
+
+def test_versioned_resume_download_has_descriptive_filename(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from agent.web.server import create_app, ui_access_token
+
+    settings = _settings(tmp_path, monkeypatch)
+    db = Database(settings.db_file)
+    db.upsert_discovered([{
+        "job_id": "42", "title": "Coordenador de TI", "company": "Empresa Alfa",
+        "location": "Remote", "url": "https://example.com/jobs/42",
+        "description": "Infraestrutura", "source": "search",
+    }])
+    version = "a" * 16
+    folder = settings.db_file.parent / "resume_repository" / "versions" / version
+    folder.mkdir(parents=True)
+    pdf = folder / "resume.pdf"
+    pdf.write_bytes(b"verified PDF")
+    tex = folder / "resume.tex"
+    tex.write_text("verified LaTeX", encoding="utf-8")
+    (folder / "manifest.json").write_text(json.dumps({
+        "job_id": "42", "company": "Empresa Alfa", "title": "Coordenador de TI",
+        "pdf_sha256": hashlib.sha256(pdf.read_bytes()).hexdigest(),
+        "tex_sha256": hashlib.sha256(tex.read_bytes()).hexdigest(),
+    }), encoding="utf-8")
+    db.update("42", resume_version_id=version, resume_path=str(pdf))
+
+    client = TestClient(create_app())
+    client.get("/?token=" + ui_access_token())
+    response = client.get("/api/jobs/42/resume")
+
+    assert response.status_code == 200
+    assert response.content == pdf.read_bytes()
+    assert "Curriculo_Empresa_Alfa_Coordenador_de_TI_aaaaaaaa.pdf" in (
+        response.headers["content-disposition"]
+    )
 
 
 def test_reset_api_clears_database(tmp_path, monkeypatch):
