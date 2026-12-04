@@ -161,3 +161,25 @@ def test_out_of_scope_city_is_rejected_before_llm(tmp_path):
         job = db.get(session, "1")
         assert job.status == Status.skipped.value
         assert "Outside configured search location" in job.match_reasons
+
+
+def test_optional_local_triage_uses_separate_model_without_cloud_key(tmp_path, monkeypatch):
+    from agent.pipeline import match as match_mod
+
+    resume = tmp_path / "resume.txt"
+    resume.write_text("Experienced technology manager with infrastructure projects. " * 5)
+    db = Database(tmp_path / "s.db")
+    db.upsert_discovered([_job()])
+    settings = Settings(master_resume_path=str(resume), llm_model="openai/gpt-4o",
+                        llm_api_key="cloud-key", triage_llm_model="ollama/qwen3")
+    seen = []
+
+    def local_client(config):
+        seen.append(config)
+        return FakeLLM(78)
+
+    monkeypatch.setattr(match_mod, "LLMClient", local_client)
+    match_mod.score_jobs(settings, db, FakeLLM(5))
+    assert seen[0].llm_model == "ollama/qwen3"
+    assert seen[0].llm_api_key == ""
+    assert db.jobs_by_ids(["1"])[0].match_score == 78

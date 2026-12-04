@@ -51,6 +51,12 @@ def score_jobs(
     should_stop: Optional[Callable[[], bool]] = None,
     job_ids: list[str] | None = None,
 ) -> dict:
+    if settings.triage_llm_model:
+        overrides = {"llm_model": settings.triage_llm_model,
+                     "llm_api_base": settings.triage_llm_api_base}
+        if settings.triage_llm_model.startswith("ollama/"):
+            overrides["llm_api_key"] = ""
+        llm = LLMClient(settings.model_copy(update=overrides))
     resume_path = settings.resolve_master_resume()
     try:
         resume = cached_resume_text(str(resume_path))

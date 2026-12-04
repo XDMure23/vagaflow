@@ -1,11 +1,11 @@
 [project]
-name = "linkedin-ai-apply"
+name = "vagaflow"
 version = "0.1.0"
 description = "Local job application workflow with vacancy-specific resumes and verified receipts."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "AGPL-3.0-or-later" }
-authors = [{ name = "linkedin-ai-apply contributors" }]
+authors = [{ name = "VagaFlow contributors" }]
 keywords = [
     "linkedin",
     "job-search",
@@ -63,12 +63,13 @@ dev = [
 pdf = [
     "docx2pdf>=0.1.8",
 ]
-# Optional local web UI (linkedin-apply ui).
+# Optional local web UI (vagaflow ui or linkedin-apply ui).
 ui = [
     "fastapi>=0.110",
     "uvicorn[standard]>=0.29",
     "python-multipart>=0.0.9",
 ]
+mcp = ["mcp>=2; python_version >= '3.11'"]
 
 [project.urls]
 Homepage = "https://github.com/XDMure23/vagaflow"
@@ -78,6 +79,7 @@ Changelog = "https://github.com/XDMure23/vagaflow/blob/main/CHANGELOG.md"
 
 [project.scripts]
 linkedin-apply = "agent.cli:app"
+vagaflow = "agent.cli:app"
 
 [build-system]
 requires = ["setuptools>=68"]

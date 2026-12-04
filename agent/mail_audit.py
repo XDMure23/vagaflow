@@ -29,6 +29,11 @@ def normalize(value: str) -> str:
 def classify(subject: str, preview: str) -> str:
     s = normalize(subject)
     p = normalize(preview)
+    if any(x in s for x in ("convite para entrevista", "agende sua entrevista",
+                            "entrevista agendada", "entrevista para a vaga")):
+        return "interview_invite"
+    if "entrevista" in s and any(x in p for x in ("agendar", "agendamento", "convite")):
+        return "interview_invite"
     if any(x in s for x in ("testes mindsight foram reaproveitados", "aprovacao para a proxima etapa")):
         return "status_update"
     if "ultima etapa pendente" in s or "etapas pendentes" in s:
@@ -74,6 +79,7 @@ def extract_role_company(subject: str, preview: str, excerpt: str) -> tuple[str,
         r"[Ii]nscrição recebida para a vaga (.+)$",
         r"[Cc]andidatura para a vaga (.+?) não finalizada",
         r"[Ee]tapa .+? para a vaga (.+)$",
+        r"[Cc]onvite para entrevista (?:para|na) (?:a vaga )?(.+)$",
         r"[Ff]alta um passo na sua candidatura para (?:\d+\s*-\s*)?(.+)$",
         r"[Mm]antenha-se informado sobre sua candidatura para (.+)$",
     ):
@@ -180,11 +186,12 @@ def _resolve_reminders(db: Database) -> None:
     with db.session() as session:
         mails = session.execute(select(MailEvidence).order_by(MailEvidence.received_at)).scalars().all()
         confirmations = [m for m in mails if m.classification == "submission_confirmed"]
-        progression = [m for m in mails if m.classification == "stage_action"]
+        progression = [m for m in mails if m.classification in {"stage_action", "interview_invite"}]
         for mail in mails:
             if mail.action_state in {"deferred", "salary_mismatch", "blocked_user", "expired", "resolved_portal", "user_done"}:
                 continue
-            if mail.classification not in {"submission_incomplete", "stage_action"}:
+            if mail.classification not in {"submission_incomplete", "stage_action",
+                                           "interview_invite"}:
                 mail.action_state = ""
                 continue
             later = [m for m in confirmations if m.received_at > mail.received_at]
@@ -195,7 +202,8 @@ def _resolve_reminders(db: Database) -> None:
                                and any(m.received_at > mail.received_at
                                        and normalize(m.title) == normalize(mail.title)
                                        for m in progression if m.title))
-            mail.action_state = "resolved" if same_job or same_title or later_stage else "open"
+            mail.action_state = ("resolved" if mail.classification == "submission_incomplete"
+                                 and (same_job or same_title or later_stage) else "open")
 
 
 def overview(db: Database) -> dict:
@@ -208,6 +216,8 @@ def overview(db: Database) -> dict:
             "pending_count": len(pending),
             "submission_pending_count": sum(m.classification == "submission_incomplete" for m in pending),
             "stage_pending_count": sum(m.classification == "stage_action" for m in pending),
+            "interview_pending_count": sum(m.classification == "interview_invite"
+                                           for m in pending),
             "deferred_count": sum(m.action_state in {"deferred", "salary_mismatch", "blocked_user"} for m in mails),
             "expired_count": sum(m.action_state == "expired" for m in mails),
             "user_done_count": sum(m.action_state == "user_done" for m in mails),
@@ -244,7 +254,8 @@ def set_action_state(db: Database, message_id: str, state: str) -> bool:
             MailEvidence.message_id == message_id)).scalar_one_or_none()
         if mail is None:
             return False
-        if mail.classification not in {"submission_incomplete", "stage_action"}:
+        if mail.classification not in {"submission_incomplete", "stage_action",
+                                        "interview_invite"}:
             return False
         mail.action_state = state
         return True

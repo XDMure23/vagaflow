@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pt-BR">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>linkedin-ai-apply</title>
+  <title>VagaFlow — suas candidaturas</title>
   <link rel="stylesheet" href="/static/styles.css?v=16" />
 </head>
 <body>
@@ -11,7 +11,7 @@
     <div class="header-bar">
       <div class="app-brand">
         <span class="app-mark" aria-hidden="true"></span>
-        <span class="app-name">linkedin&#8209;ai&#8209;apply</span>
+        <span class="app-name">VagaFlow</span>
       </div>
       <div class="header-utilities">
         <div id="config-badges" class="config-badges" aria-label="Run settings"></div>
@@ -26,7 +26,7 @@
       </div>
     </div>
 
-    <div class="header-toolbar" role="navigation" aria-label="Application controls">
+    <div class="header-toolbar" id="advanced-toolbar" role="navigation" aria-label="Controles avançados" hidden>
       <div class="toolbar-group">
         <span class="toolbar-label">Workflow</span>
         <div class="workflow-actions" role="group" aria-label="Pipeline actions">
@@ -94,6 +94,39 @@
   </div>
 
   <main class="main-content">
+    <section class="decision-workspace" aria-labelledby="decision-title">
+      <div class="decision-heading">
+        <div><h1 id="decision-title">O que precisa da sua atenção?</h1>
+          <p>Revise fatos, candidaturas bloqueadas e retornos vinculados às vagas.</p></div>
+        <div class="decision-heading-actions">
+          <button id="btn-import-facts" class="btn btn-sm" type="button">Carregar fatos dos currículos</button>
+          <button id="btn-advanced" class="btn btn-sm" type="button" aria-expanded="false">Visão avançada</button>
+        </div>
+      </div>
+      <div id="decision-filters" class="decision-filters" role="group" aria-label="Filtrar decisões">
+        <button type="button" data-kind="all" aria-pressed="true">Todas</button>
+        <button type="button" data-kind="fact" aria-pressed="false">Fatos</button>
+        <button type="button" data-kind="application" aria-pressed="false">Candidaturas</button>
+        <button type="button" data-kind="email" aria-pressed="false">E-mails</button>
+      </div>
+      <div id="decision-list" class="decision-list" aria-live="polite">Carregando ações…</div>
+      <div class="decision-bulk">
+        <button id="btn-approve-facts" type="button" class="btn btn-sm" disabled>Aprovar fatos selecionados</button>
+        <button id="btn-reject-facts" type="button" class="btn btn-sm" disabled>Rejeitar fatos selecionados</button>
+      </div>
+    </section>
+    <section class="decision-jobs" aria-labelledby="jobs-title">
+      <div class="decision-heading"><div><h2 id="jobs-title">Vagas acompanhadas</h2>
+        <p>Estado da candidatura e etapa seletiva são mostrados separadamente.</p></div>
+        <input id="decision-search" type="search" placeholder="Filtrar empresa ou cargo" aria-label="Filtrar vagas" />
+      </div>
+      <div id="decision-jobs-list" class="decision-jobs-list">Carregando vagas…</div>
+    </section>
+    <section id="decision-detail" class="decision-detail" hidden aria-labelledby="detail-title">
+      <div class="decision-heading"><h2 id="detail-title">Detalhes da vaga</h2>
+        <button id="btn-detail-close" class="btn btn-sm" type="button">Fechar</button></div>
+      <div id="decision-detail-content"></div>
+    </section>
     <section class="stats-bar" id="stats" aria-label="Job statistics">
       <span class="stats-label">Filter</span>
       <div id="stats-pills" class="stats-pills"></div>
@@ -129,7 +162,7 @@
       </div>
     </section>
 
-    <div class="table-card">
+    <div class="table-card" id="advanced-table" hidden>
       <div class="table-wrap">
         <div id="grid-loading" class="grid-loading" hidden>
           <div class="spinner"></div>
@@ -215,5 +248,6 @@
   </div>
 
   <script src="/static/app.js?v=16"></script>
+  <script type="module" src="/static/decision_ui.js?v=1"></script>
 </body>
 </html>

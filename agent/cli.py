@@ -23,6 +23,8 @@ resume_repo_app = typer.Typer(help="Versioned, per-job LaTeX resumes (local Git 
 app.add_typer(resume_repo_app, name="resume-repo")
 backup_app = typer.Typer(help="Encrypted backup and separate candidate setup.")
 app.add_typer(backup_app, name="profile-backup")
+facts_app = typer.Typer(help="Review candidate facts before using them in resumes.")
+app.add_typer(facts_app, name="facts")
 console = Console()
 
 
@@ -117,8 +119,74 @@ def _resume_repo(settings: Settings, db: Database):
     from agent.resume.repository import ResumeRepository
 
     return ResumeRepository(
-        db, settings.db_file.parent / "resume_repository", PROJECT_ROOT / "profile" / "ats"
+        db, settings.db_file.parent / "resume_repository", PROJECT_ROOT / "profile" / "ats",
+        require_fact_evidence=settings.require_fact_evidence,
     )
+
+
+@facts_app.command("import")
+def facts_import(source: Optional[Path] = typer.Argument(None)):
+    """Propose source lines for review; none are automatically approved."""
+    from agent.resume.facts import FactCatalog
+
+    settings = load_settings()
+    sources = [source] if source else list((PROJECT_ROOT / "profile" / "ats").glob("*.pdf"))
+    if not sources:
+        sources = [settings.resolve_master_resume()]
+    catalog = FactCatalog(settings.db_file.parent / "facts.json")
+    count = sum(catalog.import_resume(path) for path in sources)
+    console.print(f"[green]{count} new facts pending review.[/]")
+
+
+@facts_app.command("list")
+def facts_list(status: str = typer.Option("pending", "--status")):
+    from agent.resume.facts import FactCatalog
+
+    facts = FactCatalog(load_settings().db_file.parent / "facts.json").list()
+    for fact in facts:
+        if status == "all" or fact["status"] == status:
+            console.print(f"{fact['id']} [{fact['status']}] {fact['claim'][:120]}")
+
+
+@facts_app.command("decide")
+def facts_decide(status: str = typer.Argument(...), ids: list[str] = typer.Argument(...)):
+    from agent.resume.facts import FactCatalog
+
+    count = FactCatalog(load_settings().db_file.parent / "facts.json").decide(ids, status)
+    console.print(f"[green]{count} facts updated.[/]")
+
+
+@app.command("prompt-only")
+def prompt_only(job_id: str = typer.Argument(...),
+                kind: str = typer.Option("latex", "--kind")):
+    """Save a prompt locally without sending candidate data to an LLM."""
+    from agent.prompt_export import build_prompt
+    from agent.resume.builder import job_basename
+
+    settings = load_settings()
+    jobs = _db(settings).jobs_by_ids([job_id])
+    if not jobs:
+        raise typer.BadParameter("Job not found")
+    try:
+        prompt = build_prompt(settings, jobs[0], kind)
+    except (ValueError, FileNotFoundError) as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    destination = settings.output_path / "prompts" / (
+        job_basename(jobs[0].company, jobs[0].title) + f"_{kind}.txt")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(prompt, encoding="utf-8")
+    console.print(f"[green]Local prompt:[/] {destination}")
+
+
+@app.command("quality-report")
+def quality_report_command():
+    """Show measured funnel and source counts without a fictional ATS grade."""
+    import json
+
+    from agent.metrics import quality_report
+
+    console.print(json.dumps(quality_report(_db(load_settings())),
+                             ensure_ascii=False, indent=2))
 
 
 @resume_repo_app.command("init")

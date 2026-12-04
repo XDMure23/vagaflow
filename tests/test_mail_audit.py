@@ -42,7 +42,7 @@ def test_generic_or_incomplete_mail_does_not_verify_submission(tmp_path):
     messages = [
         _mail("m1", "Candidatura para a vaga Gerente de TI não finalizada",
               "2026-10-15T12:00:00Z"),
-        _mail("m2", "Candidato, sua candidatura foi enviada à Empresa Confidencial",
+        _mail("m2", "Mauricio, sua candidatura foi enviada à Empresa Confidencial",
               "2026-10-16T12:00:00Z"),
     ]
     snapshot.write_text("\n".join(json.dumps(m) for m in messages), encoding="utf-8")
@@ -69,6 +69,11 @@ def test_later_stage_resolves_reminder_but_is_not_a_receipt(tmp_path):
 
 def test_bairesdev_recording_is_later_stage():
     assert classify("LEMBRETE: Última etapa pendente", "Grave um vídeo") == "stage_action"
+
+
+def test_interview_invite_is_not_a_submission_receipt():
+    assert classify("Convite para entrevista", "Escolha um horário") == "interview_invite"
+    assert classify("Retorno sobre entrevista", "Obrigado") != "interview_invite"
 
 
 def test_reset_removes_imported_mail_evidence(tmp_path):

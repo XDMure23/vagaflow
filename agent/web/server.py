@@ -311,6 +311,16 @@ class MailActionPayload(BaseModel):
     state: str
 
 
+class FactDecisionPayload(BaseModel):
+    ids: list[str]
+    status: str
+    edits: dict[str, str] = Field(default_factory=dict)
+
+
+class ClaimReviewPayload(BaseModel):
+    mappings: list[list[str]]
+
+
 class SchedulePayload(BaseModel):
     enabled: bool | None = None
     mode: str | None = None
@@ -326,7 +336,7 @@ class SchedulePayload(BaseModel):
 # ---- app -------------------------------------------------------------------
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="linkedin-ai-apply", docs_url="/api/docs")
+    app = FastAPI(title="VagaFlow", docs_url="/api/docs")
     access_token = ui_access_token()
 
     @app.middleware("http")
@@ -401,6 +411,120 @@ def create_app() -> FastAPI:
     def mail_overview() -> dict:
         from agent.mail_audit import overview
         return overview(_db(_settings()))
+
+    @app.get("/api/facts")
+    def facts_list() -> dict:
+        from agent.resume.facts import FactCatalog
+
+        catalog = FactCatalog(_settings().db_file.parent / "facts.json")
+        facts = catalog.list()
+        return {"facts": facts, "pending": sum(f["status"] == "pending" for f in facts)}
+
+    @app.post("/api/facts/import")
+    def facts_import() -> dict:
+        from agent.resume.facts import FactCatalog
+
+        settings = _settings()
+        sources = list((agent_config.PROJECT_ROOT / "profile" / "ats").glob("*.pdf"))
+        if not sources:
+            sources = [settings.resolve_master_resume()]
+        catalog = FactCatalog(settings.db_file.parent / "facts.json")
+        try:
+            count = sum(catalog.import_resume(path) for path in sources)
+        except (ValueError, FileNotFoundError) as exc:
+            raise HTTPException(400, str(exc)) from exc
+        return {"imported": count, "pending": sum(f["status"] == "pending"
+                                                for f in catalog.list())}
+
+    @app.post("/api/facts/decide")
+    def facts_decide(payload: FactDecisionPayload) -> dict:
+        from agent.resume.facts import FactCatalog
+
+        try:
+            count = FactCatalog(_settings().db_file.parent / "facts.json").decide(
+                payload.ids, payload.status, edits=payload.edits)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        return {"changed": count}
+
+    @app.get("/api/jobs/{job_id}/claims")
+    def job_claims(job_id: str) -> dict:
+        import hashlib
+        import json
+
+        from agent.resume.repository import ResumeRepository
+
+        settings = _settings()
+        db = _db(settings)
+        if not db.jobs_by_ids([job_id]):
+            raise HTTPException(404, "job not found")
+        repo = ResumeRepository(db, settings.db_file.parent / "resume_repository",
+                                agent_config.PROJECT_ROOT / "profile" / "ats")
+        draft = repo._draft_dir(job_id)
+        path = draft / "claims.json"
+        if not path.is_file():
+            return {"claims": [], "prepared": False}
+        data = json.loads(path.read_text(encoding="utf-8"))
+        tex = draft / "resume.tex"
+        return {**data, "prepared": True,
+                "stale": not tex.is_file() or
+                data.get("tex_sha256") != hashlib.sha256(tex.read_bytes()).hexdigest()}
+
+    @app.post("/api/jobs/{job_id}/claims/refresh")
+    def job_claims_refresh(job_id: str) -> dict:
+        from agent.resume.repository import ResumeRepository
+
+        settings = _settings()
+        db = _db(settings)
+        if not db.jobs_by_ids([job_id]):
+            raise HTTPException(404, "job not found")
+        repo = ResumeRepository(db, settings.db_file.parent / "resume_repository",
+                                agent_config.PROJECT_ROOT / "profile" / "ats")
+        try:
+            claims = repo.refresh_claim_review(job_id)
+        except FileNotFoundError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        return {"claims": claims}
+
+    @app.post("/api/jobs/{job_id}/claims/review")
+    def job_claims_review(job_id: str, payload: ClaimReviewPayload) -> dict:
+        from agent.resume.repository import ResumeRepository
+
+        settings = _settings()
+        db = _db(settings)
+        if not db.jobs_by_ids([job_id]):
+            raise HTTPException(404, "job not found")
+        repo = ResumeRepository(db, settings.db_file.parent / "resume_repository",
+                                agent_config.PROJECT_ROOT / "profile" / "ats")
+        try:
+            claims = repo.review_claims(job_id, payload.mappings)
+        except (ValueError, FileNotFoundError) as exc:
+            raise HTTPException(400, str(exc)) from exc
+        return {"claims": claims, "reviewed": len(claims)}
+
+    @app.get("/api/action-queue")
+    def action_queue() -> dict:
+        from agent.mail_audit import overview
+        from agent.resume.facts import FactCatalog
+        from agent.web.decisions import build_queue
+
+        settings = _settings()
+        db = _db(settings)
+        facts = FactCatalog(settings.db_file.parent / "facts.json").list()
+        return build_queue(db.all_jobs(), facts, overview(db)["pending"])
+
+    @app.get("/api/jobs/{job_id}/interview-kit")
+    def interview_kit(job_id: str) -> dict:
+        from agent.interview import prepare_kit
+        from agent.resume.facts import FactCatalog
+
+        settings = _settings()
+        db = _db(settings)
+        jobs = db.jobs_by_ids([job_id])
+        if not jobs:
+            raise HTTPException(404, "job not found")
+        facts = FactCatalog(settings.db_file.parent / "facts.json").list()
+        return prepare_kit(jobs[0], facts)
 
     @app.get("/api/mail/legacy")
     def mail_legacy() -> dict:

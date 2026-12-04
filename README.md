@@ -14,15 +14,16 @@ an optional LLM, a local web interface, LaTeX resume versions, and application
 receipts. Candidate profiles, PDFs, email snapshots, and browser sessions stay on
 the user's machine.
 
-The command-line tool is still named `linkedin-apply` for compatibility with the
-upstream project. Review mode and dry run are the public defaults. Automated
+The command-line tools are `vagaflow` and the compatible `linkedin-apply` alias.
+Review mode and dry run are the public defaults. Automated
 submission can be enabled after setting up a private profile and checking the
 target portals.
 
 ### What it does
 
 - 🔎 **Finds the right jobs** — searches your titles/locations and scans `#hiring`
-  posts, and can read configured public Greenhouse, Lever and Ashby boards;
+  posts, reads configured public Greenhouse, Lever and Ashby boards, and can use
+  Brave Search plus verified `JobPosting` metadata as an optional discovery path;
   then scores each role against your resume with an LLM (skips the junk).
 - ✍️ **Versions resumes per vacancy** — prepares LaTeX drafts, validates published
   PDFs, and links an immutable version to each job.
@@ -32,11 +33,24 @@ target portals.
 - 🧑‍⚖️ **You stay in control** — review-before-apply flow + a local **web UI**: read
   and edit every draft, approve the ones you like, submit only those.
 - 🧠 **Reuses verified answers** — confirmed facts can be reused across forms.
+- 🔗 **Traces resume claims** — a private catalog keeps source passages for
+  candidate-approved facts; each LaTeX bullet can link to several approved facts.
+  The publication gate is opt-in while the catalog is being built.
+- 📥 **Shows the next action** — one queue joins application blockers, mail
+  follow-ups and fact reviews. Vacancy details include a factual resume review
+  and an interview preparation kit.
 - 🛟 **Robust by design** — single-instance run-lock, mid-run **logout detection**,
   a **Stop** button, loud LLM-failure alerts, and a **run history** so you always
   know what happened.
 - ⏰ **Runs on a schedule** — every 1–24 hours or once daily at a set time; configure
   in the web UI or CLI and install on **macOS** (launchd) or **Windows** (Task Scheduler).
+
+The optional read-only MCP server exposes vacancy metadata and funnel counts to
+compatible clients without candidate contact data. `prompt-only` exports a local
+prompt for manual resume work; Ollama remains available as a local LLM provider.
+See [the architecture and setup guide](docs/ARQUITETURA_V2.md) for configuration,
+privacy boundaries and factual-review limits. A match score is a prioritization
+aid, never a universal ATS grade or a guarantee of selection.
 
 > [!WARNING]
 > Automating LinkedIn login and applications violates LinkedIn's User Agreement and

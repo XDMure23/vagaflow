@@ -72,7 +72,10 @@ class SearchConfig(BaseModel):
     # Public board identifiers mapped to display names. Empty by default.
     ats_boards: dict[str, dict[str, str]] = Field(default_factory=dict)
     auto_discover_ats_boards: bool = False
+    use_employer_registry: bool = False
     ats_excluded_boards: dict[str, list[str]] = Field(default_factory=dict)
+    brave_enabled: bool = False
+    brave_max_queries: int = Field(default=8, ge=1, le=50)
     keywords: str = ""
     locations: list[str] = Field(default_factory=lambda: ["United States"])
     remote: bool = True
@@ -133,6 +136,10 @@ class Settings(BaseModel):
     # cover letters, screening answers) regardless of provider. Takes precedence
     # over provider-specific env vars (OPENAI_API_KEY, etc.).
     llm_api_key: str = ""
+    # Optional lightweight model for matching only; resume generation keeps llm_model.
+    triage_llm_model: str = ""
+    triage_llm_api_base: str = ""
+    brave_api_key: str = ""
     # Codex CLI uses the existing ChatGPT login instead of an API key.
     codex_cli_path: str = "codex"
     codex_timeout_seconds: int = Field(default=180, ge=1)
@@ -143,6 +150,7 @@ class Settings(BaseModel):
     # Documents
     resume_output_format: str = "pdf"
     require_job_resume_version: bool = False
+    require_fact_evidence: bool = False
 
     # Paths
     db_path: str = "data/state.db"
@@ -277,11 +285,15 @@ _ENV_KEYS = {
     "llm_temperature": ("LLM_TEMPERATURE", float),
     "llm_api_base": ("LLM_API_BASE", str),
     "llm_api_key": ("LLM_API_KEY", str),
+    "triage_llm_model": ("TRIAGE_LLM_MODEL", str),
+    "triage_llm_api_base": ("TRIAGE_LLM_API_BASE", str),
+    "brave_api_key": ("BRAVE_SEARCH_API_KEY", str),
     "codex_cli_path": ("CODEX_CLI_PATH", str),
     "codex_timeout_seconds": ("CODEX_TIMEOUT_SECONDS", int),
     "enable_hiring_posts": ("ENABLE_HIRING_POSTS", "bool"),
     "resume_output_format": ("RESUME_OUTPUT_FORMAT", str),
     "require_job_resume_version": ("REQUIRE_JOB_RESUME_VERSION", "bool"),
+    "require_fact_evidence": ("REQUIRE_FACT_EVIDENCE", "bool"),
     "db_path": ("DB_PATH", str),
     "sheet_path": ("SHEET_PATH", str),
     "master_resume_path": ("MASTER_RESUME_PATH", str),

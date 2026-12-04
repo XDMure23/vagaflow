@@ -59,11 +59,13 @@ def _filename_part(value: str, max_length: int) -> str:
 
 
 class ResumeRepository:
-    def __init__(self, db: Database, root: Path, bases: Path, tectonic: str | None = None):
+    def __init__(self, db: Database, root: Path, bases: Path, tectonic: str | None = None,
+                 require_fact_evidence: bool = False):
         self.db = db
         self.root = Path(root)
         self.bases = Path(bases)
         self.tectonic = tectonic
+        self.require_fact_evidence = require_fact_evidence
 
     def _git(self, *args: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
@@ -175,7 +177,51 @@ class ResumeRepository:
             "## Descrição da vaga\n\n" + (job.description or "Descrição ausente no cadastro."),
             encoding="utf-8",
         )
+        self.refresh_claim_review(job_id)
         return tex
+
+    def refresh_claim_review(self, job_id: str) -> list[dict]:
+        """Create a pending review for each current bullet; edits invalidate it."""
+        tex = self._draft_dir(job_id) / "resume.tex"
+        if not tex.is_file():
+            raise FileNotFoundError("Prepare the resume before reviewing claims")
+        body = tex.read_text(encoding="utf-8")
+        bullets = re.findall(
+            r"\\item(?:\[[^]]*\])?\s*(.*?)(?=\\item|\\end\{itemize\})",
+            body, re.DOTALL,
+        )
+        review = {"tex_sha256": _sha(tex.read_bytes()), "claims": [
+            {"text": bullet.strip(), "bullet_sha256": _sha(bullet.strip().encode("utf-8")),
+             "fact_ids": [], "reviewed": False} for bullet in bullets
+        ]}
+        (tex.parent / "claims.json").write_text(
+            json.dumps(review, ensure_ascii=False, indent=2), encoding="utf-8")
+        return review["claims"]
+
+    def review_claims(self, job_id: str, mappings: list[list[str]]) -> list[dict]:
+        """Record explicit N:1 evidence links after the candidate reviews bullets."""
+        from agent.resume.facts import FactCatalog, validate_claim_review
+
+        tex = self._draft_dir(job_id) / "resume.tex"
+        review_path = tex.parent / "claims.json"
+        if not review_path.is_file():
+            raise ValueError("Prepare the factual review before linking evidence")
+        if json.loads(review_path.read_text(encoding="utf-8"))["tex_sha256"] != _sha(
+                tex.read_bytes()):
+            raise ValueError("Resume changed; refresh the factual review before linking evidence")
+        review = json.loads(review_path.read_text(encoding="utf-8"))
+        if len(mappings) != len(review["claims"]):
+            raise ValueError("Provide fact IDs for every resume bullet")
+        approved = FactCatalog(self.root.parent / "facts.json").approved()
+        for claim, ids in zip(review["claims"], mappings):
+            if not ids or any(identity not in approved for identity in ids):
+                raise ValueError("Each bullet needs at least one approved fact")
+            claim["fact_ids"] = list(dict.fromkeys(ids))
+            claim["reviewed"] = True
+        review_path.write_text(json.dumps(review, ensure_ascii=False, indent=2),
+                               encoding="utf-8")
+        validate_claim_review(tex, review_path, FactCatalog(self.root.parent / "facts.json"))
+        return review["claims"]
 
     def similar(self, job_id: str, role: str, limit: int = 5) -> list[tuple[float, dict]]:
         """Suggest prior versions by description overlap, never as an ATS score."""
@@ -247,8 +293,16 @@ class ResumeRepository:
         brief = json.loads(meta_path.read_text(encoding="utf-8"))
         if brief["job_id"] != job_id:
             raise ValueError("Draft is bound to a different job")
+        if self.require_fact_evidence:
+            from agent.resume.facts import FactCatalog, validate_claim_review
+
+            review = draft / "claims.json"
+            if not review.is_file():
+                raise ValueError("Factual review is required before publishing")
+            validate_claim_review(tex, review, FactCatalog(self.root.parent / "facts.json"))
         tex_bytes = tex.read_bytes()
-        version_id = _sha(job_id.encode("utf-8") + b"\0" + tex_bytes)[:16]
+        review_bytes = (draft / "claims.json").read_bytes() if self.require_fact_evidence else b""
+        version_id = _sha(job_id.encode("utf-8") + b"\0" + tex_bytes + review_bytes)[:16]
         destination = self.root / "versions" / version_id
         if destination.exists():
             manifest = self.version(version_id)
@@ -267,6 +321,8 @@ class ResumeRepository:
                 destination.mkdir(parents=True)
                 shutil.copy2(tex, destination / "resume.tex")
                 shutil.copy2(rendered, destination / "resume.pdf")
+                if self.require_fact_evidence:
+                    shutil.copy2(draft / "claims.json", destination / "claims.json")
             manifest = {
                 "version_id": version_id, "created_at": datetime.now(timezone.utc).isoformat(),
                 "job_id": job_id, "company": job.company, "title": job.title,
@@ -277,6 +333,8 @@ class ResumeRepository:
                 "pdf_sha256": _sha((destination / "resume.pdf").read_bytes()),
                 "quality": quality,
             }
+            if self.require_fact_evidence:
+                manifest["claims_sha256"] = _sha((destination / "claims.json").read_bytes())
             (destination / "manifest.json").write_text(
                 json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
             )
@@ -300,6 +358,10 @@ class ResumeRepository:
                 or _sha(expected.read_bytes()) != manifest["pdf_sha256"]
                 or _sha(tex.read_bytes()) != manifest["tex_sha256"]):
             raise ValueError("Published resume is missing or has changed")
+        if manifest.get("claims_sha256"):
+            claims = expected.with_name("claims.json")
+            if not claims.is_file() or _sha(claims.read_bytes()) != manifest["claims_sha256"]:
+                raise ValueError("Factual review is missing or changed")
         try:
             first_line = (PdfReader(expected).pages[0].extract_text() or "").splitlines()[0]
         except (IndexError, ValueError, OSError, PdfReadError):

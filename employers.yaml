@@ -1,0 +1,5 @@
+# Optional public ATS boards. Add only verified, public company career boards.
+# This file must never contain candidate names, contacts, tokens or application URLs.
+greenhouse: {}
+lever: {}
+ashby: {}

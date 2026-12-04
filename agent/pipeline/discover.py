@@ -11,6 +11,9 @@ from agent.browser.session import LoggedOutError
 from agent.config import Settings
 from agent.db import Database
 from agent.discovery.ats_feeds import fetch_board, infer_boards
+from agent.discovery.brave import discover_brave
+from agent.discovery.employers import load_registry
+from agent.discovery.jsonld import browser_description, fetch_jobposting
 
 console = Console()
 
@@ -38,10 +41,17 @@ def discover(
     stopped = False
     new_count = seen_count = 0
     ats_checked = ats_failed = 0
+    jsonld_hits = browser_hits = 0
     ats_results: dict[str, int] = {}
     ats_errors: dict[str, str] = {}
     try:
         board_sources = {provider: boards.copy() for provider, boards in sc.ats_boards.items()}
+        if sc.use_employer_registry:
+            from agent.config import PROJECT_ROOT
+
+            for provider, boards in load_registry(PROJECT_ROOT / "employers.yaml").items():
+                for board, company in boards.items():
+                    board_sources.setdefault(provider, {}).setdefault(board, company)
         if sc.auto_discover_ats_boards:
             for provider, boards in infer_boards(db.all_jobs()).items():
                 for board, company in boards.items():
@@ -71,6 +81,14 @@ def discover(
                     console.log(f"[yellow]{provider}/{board} search failed: {exc}[/]")
             if stopped:
                 break
+
+        if sc.brave_enabled and not stopped:
+            try:
+                for job in discover_brave(sc, settings.brave_api_key):
+                    collected.setdefault(job["job_id"], job)
+            except (OSError, ValueError, TypeError) as exc:
+                ats_errors["brave"] = str(exc)
+                console.log(f"[yellow]Brave discovery failed: {exc}[/]")
 
         for title in (sc.titles if sc.linkedin_enabled and not stopped else []):
             if _stop():
@@ -117,7 +135,7 @@ def discover(
             if _stop():
                 stopped = True
                 break
-            if job.get("source") != "search" or job.get("description"):
+            if job.get("description"):
                 continue
             if jid in known and jid not in missing_desc:
                 continue
@@ -135,7 +153,20 @@ def discover(
             console.log(msg)
             if progress:
                 progress(msg)
-            search.fetch_description(session, settings, job)
+            if job.get("source") == "search":
+                search.fetch_description(session, settings, job)
+                browser_hits += bool(job.get("description"))
+            else:
+                try:
+                    structured = fetch_jobposting(job.get("url", ""), expected_title=label)
+                except (OSError, ValueError, TypeError):
+                    structured = None
+                if structured:
+                    job["description"] = structured["description"]
+                    jsonld_hits += 1
+                else:
+                    job["description"] = browser_description(session, job)
+                    browser_hits += bool(job["description"])
             desc_fetches += 1
     finally:
         # Persist whatever we collected, even on an early stop or logout (partial).
@@ -143,6 +174,7 @@ def discover(
         db.log_run("discover", discovered=new_count,
                    notes=f"{len(collected)} seen, {seen_count} known; "
                          f"ATS {ats_checked - ats_failed}/{ats_checked} boards succeeded"
+                         f"; descriptions JSON-LD {jsonld_hits}, browser {browser_hits}"
                          + (", stopped early" if stopped else ""))
 
     console.log(
@@ -152,4 +184,5 @@ def discover(
         "total": len(collected), "new": new_count, "seen": seen_count,
         "stopped": stopped, "ats_checked": ats_checked, "ats_failed": ats_failed,
         "ats_results": ats_results, "ats_errors": ats_errors,
+        "jsonld_hits": jsonld_hits, "browser_hits": browser_hits,
     }

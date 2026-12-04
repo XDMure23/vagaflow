@@ -12,6 +12,7 @@ from agent.models import Status
 from agent.pipeline import apply as apply_mod
 from agent.pipeline.resume_preparation import prepare_drafts, ready_for_scheduled_send
 from agent.resume.repository import ResumeRepository
+from agent.resume.facts import FactCatalog
 
 
 def _job(db, job_id="job-1"):
@@ -65,6 +66,39 @@ def test_publish_approves_exact_version_after_validation(tmp_path, monkeypatch):
     job = db.jobs_by_ids(["job-1"])[0]
     assert job.approved is True
     assert job.resume_version_id == manifest["version_id"]
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="Git is required")
+def test_required_fact_review_blocks_unmapped_or_changed_resume(tmp_path, monkeypatch):
+    bases = tmp_path / "profile" / "ats"
+    bases.mkdir(parents=True)
+    bullet = "Liderei cinco projetos de infraestrutura com equipe de quatro pessoas."
+    for role in ("coordenador", "gerente"):
+        (bases / f"{role}.tex").write_text(
+            f"\\begin{{itemize}}\\item {bullet}\\end{{itemize}}", encoding="utf-8")
+        (bases / f"{role}.pdf").write_bytes(b"PDF base")
+    db = Database(tmp_path / "data" / "state.db")
+    _job(db)
+    repo = ResumeRepository(db, tmp_path / "data" / "resume_repository", bases,
+                            require_fact_evidence=True)
+    tex = repo.prepare("job-1", "coordenador")
+    monkeypatch.setattr(repo, "_compile", lambda _tex, output: output.write_bytes(b"PDF"))
+    monkeypatch.setattr(repo, "_validate", lambda *args: {"pages": 2})
+    with pytest.raises(ValueError, match="evidence"):
+        repo.publish("job-1")
+
+    source = tmp_path / "evidence.txt"
+    source.write_text(bullet, encoding="utf-8")
+    catalog = FactCatalog(tmp_path / "data" / "facts.json")
+    catalog.import_resume(source)
+    identity = catalog.list()[0]["id"]
+    catalog.decide([identity], "approved")
+    repo.review_claims("job-1", [[identity]])
+    tex.write_text(tex.read_text(encoding="utf-8") + "\n% revised", encoding="utf-8")
+    with pytest.raises(ValueError, match="changed"):
+        repo.review_claims("job-1", [[identity]])
+    with pytest.raises(ValueError, match="changed"):
+        repo.publish("job-1")
 
 
 @pytest.mark.skipif(shutil.which("git") is None, reason="Git is required")
